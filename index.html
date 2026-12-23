@@ -32,7 +32,7 @@ button.on{background:#ffc531}
 <div id="top"><button id="mode">🔨 বানান</button><button id="map">🗺️ ম্যাপ</button><button id="who">👤 বদলান</button><button id="hq">✨ হাই</button><button id="gear">⚙️</button><button id="full">⛶</button><button id="reset">🗑️ নতুন গ্রাম</button></div>
 <div id="msg"></div>
 <div id="joy"><div id="knob"></div></div>
-<div id="bar"></div><div id="res"></div><div id="edit"></div><div id="aim"></div><div id="act"><button id="put">➕</button><button id="take">✊</button><button id="run">🏃</button><button id="jump">⤴️</button></div><div id="set"></div><div id="turn">📱↻<br>ফোন ঘুরিয়ে আড়াআড়ি ধরুন</div>
+<div id="bar"></div><div id="res"></div><div id="edit"></div><div id="aim"></div><div id="act"><button id="put">➕</button><button id="take">✊</button><button id="run">🏃</button><button id="jump">⤴️</button></div><div id="set"></div><div id="turn">📱↻<br>ফোন ঘুরান, অথবা এখানে ট্যাপ করুন</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const T=THREE,$=id=>document.getElementById(id),V=(x,y,z)=>new T.Vector3(x,y,z);
@@ -294,7 +294,14 @@ function settings(){const e=$('set');e.innerHTML='';
  add('✨ গ্রাফিক্স: '+(sun.castShadow?'হাই':'লো'),()=>quality(!sun.castShadow));
  add('✔ বন্ধ করুন',()=>e.style.display='none')}
 $('gear').onclick=()=>{$('set').style.display='flex';settings()};apply();
-$('full').onclick=async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){say('ফোনের অটো-রোটেট চালু করে ঘুরিয়ে ধরুন')}};
+async function goFull(){
+ try{if(!document.fullscreenElement){const d=document.documentElement;await (d.requestFullscreen||d.webkitRequestFullscreen).call(d,{navigationUI:'hide'})}}catch(e){}
+ try{await screen.orientation.lock('landscape')}catch(e){}
+ setTimeout(size,300)}
+addEventListener('pointerup',goFull,true);
+$('full').onclick=goFull;
+addEventListener('orientationchange',()=>setTimeout(size,300));
+document.addEventListener('fullscreenchange',()=>setTimeout(size,300));
 $('run').onclick=()=>{running=!running;$('run').classList.toggle('on',running)};
 $('jump').onclick=()=>{if(!air){vy=8;air=.01}};
 // Aim: ক্যারেক্টারের সামনে
