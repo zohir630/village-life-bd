@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Village Life BD</title>
+<meta name="theme-color" content="#2f7d4a">
+<link rel="manifest" href="manifest.json">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+body{overflow:hidden;background:#9fdcff;font-family:"Hind Siliguri","Noto Sans Bengali",sans-serif;touch-action:none}
+canvas{display:block}
+button{font:700 15px inherit;border:2px solid #3b2a1a;background:#fff6dc;color:#3b2a1a;border-radius:12px;padding:8px 12px;box-shadow:0 3px 0 #3b2a1a}
+button.on{background:#ffc531}
+#res{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:space-around;background:#3b2a1a;color:#fff6dc;font-weight:700;padding:9px 4px calc(9px + env(safe-area-inset-bottom))}
+#edit{position:fixed;top:140px;left:8px;right:8px;display:none;flex-wrap:wrap;justify-content:center;gap:6px}
+#edit i{width:38px;height:38px;border-radius:50%;border:3px solid #3b2a1a}
+#top{flex-wrap:wrap;position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;gap:8px;justify-content:space-between}
+#bar{position:fixed;bottom:calc(48px + env(safe-area-inset-bottom));left:8px;right:8px;display:none;gap:8px;overflow-x:auto;padding-bottom:5px;touch-action:pan-x}
+#bar button{flex:none}
+#joy{position:fixed;left:20px;bottom:calc(60px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#0003;border:3px solid #fff9}
+#knob{position:absolute;left:35px;top:35px;width:44px;height:44px;border-radius:50%;background:#fff6dc;border:2px solid #3b2a1a}
+#msg{position:fixed;top:110px;left:0;right:0;text-align:center;color:#fff;font-weight:700;text-shadow:0 2px 3px #000a;pointer-events:none;padding:0 12px}
+</style>
+</head>
+<body>
+<div id="top"><button id="mode">🔨 বানান</button><button id="map">🗺️ ম্যাপ</button><button id="who">👤 বদলান</button><button id="hq">✨ হাই</button><button id="reset">🗑️ নতুন গ্রাম</button></div>
+<div id="msg"></div>
+<div id="joy"><div id="knob"></div></div>
+<div id="bar"></div><div id="res"></div><div id="edit"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,$=id=>document.getElementById(id),V=(x,y,z)=>new T.Vector3(x,y,z);
+const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,1.75));document.body.prepend(R.domElement);
+const S=new T.Scene();S.background=new T.Color('#9fdcff');S.fog=new T.Fog('#bfe8ff',70,200);
+const C=new T.PerspectiveCamera(55,1,1,260);
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
+onresize=size;size();
+S.add(new T.HemisphereLight('#ffffff','#7a9a5a',.55));
+const sun=new T.DirectionalLight('#fff1d0',.65);sun.position.set(5,10,3);S.add(sun,sun.target);
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.002;
+Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,far:90});
+const gm=new T.DataTexture(new Uint8Array([120,120,120,190,190,190,255,255,255]),3,1,T.RGBFormat);
+gm.minFilter=gm.magFilter=T.NearestFilter;gm.needsUpdate=true;
+const mat=new T.MeshToonMaterial({vertexColors:true,gradientMap:gm});
+
+// অনেক অংশ জোড়া দিয়ে একটা মডেল (কম draw call)
+function merge(parts){
+ const P=[],N=[],K=[];
+ for(const [g,col,x,y,z,ry=0] of parts){
+  const n=g.index?g.toNonIndexed():g;n.rotateY(ry);n.translate(x,y,z);
+  const c=new T.Color(col),a=n.attributes.position.array;
+  P.push(...a);N.push(...n.attributes.normal.array);
+  for(let i=0;i<a.length;i+=3)K.push(c.r,c.g,c.b);
+ }
+ const o=new T.BufferGeometry();
+ [['position',P],['normal',N],['color',K]].forEach(([k,v])=>o.setAttribute(k,new T.Float32BufferAttribute(v,3)));
+ return o;
+}
+const B=(w,h,d,c,x,y,z)=>[new T.BoxGeometry(w,h,d),c,x,y,z];
+const Cy=(r,h,c,x,y,z,s=7)=>[new T.CylinderGeometry(r,r,h,s),c,x,y,z];
+const Co=(r,h,c,x,y,z,s=4,ry=Math.PI/4)=>[new T.ConeGeometry(r,h,s),c,x,y,z,ry];
+const Ball=(r,c,x,y,z)=>[new T.IcosahedronGeometry(r,0),c,x,y,z];
+const door=(z,c='#5a3418')=>B(.7,1.2,.1,c,0,.6,z);
+const win=(x,y,z)=>B(.55,.5,.1,'#3d6f8f',x,y,z);
+
+const crops=[];for(let x=-1.5;x<=1.5;x+=.6)for(let z=-1.5;z<=1.5;z+=.6)crops.push(Co(.2,.6,'#e8c530',x,.35,z,4));
+// [নাম, জ্যামিতি, বাধার ব্যাসার্ধ]
+const TYPES={
+ hut:['🛖 কুঁড়েঘর',[B(2.6,1.6,2.2,'#c98d55',0,.8,0),Co(2.3,1.4,'#d8a838',0,2.3,0),door(1.12),win(.8,1,1.12)],1.6],
+ tin:['🏠 টিনের ঘর',[B(3.2,1.8,2.4,'#e9e3d0',0,.9,0),Co(2.6,1.2,'#c24132',0,2.4,0),door(1.22,'#2d6f5a'),win(-1,1.1,1.22),win(1,1.1,1.22)],1.8],
+ pucca:['🏢 দালান',[B(3.4,4,3,'#f3b562',0,2,0),B(3.7,.3,3.3,'#8a4b36',0,4.1,0),B(3.6,.15,3.2,'#8a4b36',0,2,0),door(1.52),win(-1.1,1.1,1.52),win(1.1,1.1,1.52),win(-1.1,3,1.52),win(0,3,1.52),win(1.1,3,1.52)],2.1],
+ mosque:['🕌 মসজিদ',[B(3.4,2,3,'#f7f3e8',0,1,0),[new T.SphereGeometry(1.1,10,5,0,6.3,0,1.6),'#2f9e73',0,2,0],Cy(.25,3.8,'#f7f3e8',1.7,1.9,1.5),Co(.4,.7,'#2f9e73',1.7,4.1,1.5,8),door(1.52)],2.1],
+ shop:['🏪 দোকান',[B(2.6,1.8,1.8,'#3f8fc4',0,.9,0),B(2.9,.15,2.6,'#e8503a',0,1.95,.3),B(2,.7,.5,'#8a5a2b',0,.35,1.15),Ball(.22,'#f08a24',-.6,.9,1.15),Ball(.22,'#6cbf3a',0,.9,1.15),Ball(.22,'#e8503a',.6,.9,1.15)],1.5],
+ tree:['🌳 গাছ',[Cy(.25,1.8,'#8a5a32',0,.9,0),Ball(1.3,'#3fa844',0,2.6,0),Ball(.9,'#62c148',.8,2.2,.3),Ball(.85,'#2f8f46',-.7,2.3,-.3)],.4],
+ palm:['🌴 তালগাছ',[Cy(.2,4,'#9a7048',0,2,0),Ball(.9,'#2f8f46',0,4.1,0),B(3,.12,.5,'#4cae46',0,4.2,0),B(.5,.12,3,'#4cae46',0,4.3,0)],.3],
+ paddy:['🌾 ধানক্ষেত',[B(3.9,.1,3.9,'#8ab83a',0,.05,0),...crops],0],
+ pond:['💧 পুকুর',[Cy(2.1,.12,'#b99a68',0,.06,0,12),Cy(1.8,.14,'#3bb6d6',0,.08,0,12)],1.8],
+ road:['🟫 রাস্তা',[B(4,.08,4,'#d8b27a',0,.04,0)],0],
+ bridge:['🌉 ব্রিজ',[B(12,.3,4,'#a8785a',0,.2,0),B(12,.2,.2,'#7a4a30',0,1,1.9),B(12,.2,.2,'#7a4a30',0,1,-1.9),...[-5,-2.5,0,2.5,5].flatMap(x=>[B(.25,.9,.25,'#7a4a30',x,.7,1.9),B(.25,.9,.25,'#7a4a30',x,.7,-1.9)])],0]
+};
+
+// মাটি, নদী, সেতু, দূরের পাহাড়
+const still=[B(240,1,240,'#79c150',0,-.5,0),B(10,.04,240,'#d9c58c',26,.02,0),B(7,.06,240,'#36aad0',26,.04,0)];
+for(let i=0;i<18;i++){const a=i/18*6.28;still.push(Co(16+i%3*5,18+i%4*4,i%2?'#6fa38a':'#86b59a',Math.cos(a)*115,8,Math.sin(a)*115,6,i))}
+const world=new T.Mesh(merge(still),mat);S.add(world);world.receiveShadow=true;
+
+const imat=mat.clone(),white=new T.Color('#fff'),TINT=['#ffffff','#ff9a8a','#8fc0ff','#a8f08a','#ffe066','#d3a6ff'],KEY='vlbd-v1',MAX=500,meshes={},dummy=new T.Object3D();
+for(const k in TYPES){const m=new T.InstancedMesh(merge(TYPES[k][1]),imat,MAX);for(let i=0;i<MAX;i++)m.setColorAt(i,white);m.ids=[];m.count=0;m.frustumCulled=false;m.castShadow=m.receiveShadow=true;meshes[k]=m;S.add(m)}
+function starter(){
+ const a=[];for(let i=-24;i<=16;i+=4)a.push(['road',i,0,0]);
+ a.push(['hut',-12,-8,0],['tin',-4,-8,0],['shop',4,-4,0],['mosque',12,-8,0],['pucca',-12,8,2],['hut',-4,8,2],['pond',8,8,0],['paddy',-24,-8,0],['paddy',-20,-8,0],['paddy',-24,-12,0],['paddy',-20,-12,0]);
+ let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
+ for(let i=0;i<150;i++){const x=Math.round((r()*180-90)/4)*4,z=Math.round((r()*180-90)/4)*4;
+  if(Math.abs(z)>14&&Math.abs(x-26)>7)a.push([i%4?'tree':'palm',x,z,i%4])}
+ return a;
+}
+let items;try{items=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!Array.isArray(items))items=starter();
+if(!items.some(i=>i[0]==='bridge'))items.push(['bridge',26,0,0]);
+function draw(){
+ for(const k in meshes){const m=meshes[k];let n=0;
+  for(const it of items){const [t,x,z,r,c=0,sc=1]=it;if(t===k&&n<MAX){m.ids[n]=it;m.setColorAt(n,new T.Color(TINT[c]));dummy.scale.setScalar(sc);dummy.position.set(x,0,z);dummy.rotation.y=r*Math.PI/2;dummy.updateMatrix();m.setMatrixAt(n++,dummy.matrix)}}
+  m.count=n;m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
+ dummy.scale.setScalar(1);
+}
+function save(){draw();try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){say('সেভ করা যাচ্ছে না')}}
+draw();
+
+const face=[Ball(.36,'#c98d62',0,1.72,0),B(.08,.08,.08,'#222',-.12,1.77,.34),B(.08,.08,.08,'#222',.12,1.77,.34),B(.18,.04,.05,'#a04a48',0,1.6,.34)];
+const dots=[];for(let i=0;i<34;i++){const a=i*2.4,h=.2+(i%9)*.13,r=.66-h*.24;dots.push(Ball(.045,'#f4efe2',Math.sin(a)*r,h,Math.cos(a)*r))}
+const boy=new T.Mesh(merge([B(.24,.7,.26,'#22252c',-.17,.35,0),B(.24,.7,.26,'#22252c',.17,.35,0),B(.72,.8,.42,'#2b3350',0,1.08,0),B(.18,.65,.22,'#2b3350',-.47,1.1,0),B(.18,.65,.22,'#2b3350',.47,1.1,0),B(.04,.5,.04,'#aab',0,1.2,.22),...face,Ball(.3,'#1b1412',0,2.02,-.04),Ball(.2,'#1b1412',.14,2.14,.12),Ball(.2,'#1b1412',-.18,2.06,.08),B(.22,.07,.06,'#1b1412',0,1.47,.27)]),mat);
+const girl=new T.Mesh(merge([[new T.CylinderGeometry(.36,.68,1.5,10),'#2e2830',0,.75,0],...dots,...face,[new T.SphereGeometry(.44,10,8,0,6.3,0,1.15),'#2e2830',0,1.77,-.02],Ball(.34,'#2e2830',0,1.73,-.19),[new T.CylinderGeometry(.25,.52,.55,10),'#2e2830',0,1.2,0]]),mat);
+let man=boy,pal=girl;boy.position.set(0,0,3);girl.position.set(1.5,0,3);boy.castShadow=girl.castShadow=true;S.add(boy,girl);
+
+// সম্পদ
+const RS={wood:['🪵 কাঠ',[Cy(.22,1.3,'#9a6a3c',0,.25,0),Cy(.22,1.3,'#b07c48',.45,.25,0)]],iron:['⛓️ লোহা',[Ball(.55,'#8c97a8',0,.35,0),Ball(.3,'#c2cbd8',.4,.25,.2)]],gas:['🔥 গ্যাস',[Cy(.35,.9,'#e8503a',0,.45,0,10),Cy(.15,.25,'#555',0,1,0)]],oil:['🛢️ তেল',[Cy(.45,1,'#2f5f9e',0,.5,0,10),Cy(.48,.12,'#f2c230',0,.6,0,10)]]};
+let res={wood:100,iron:60,gas:30,oil:30};try{res=JSON.parse(localStorage.getItem(KEY+'r'))||res}catch(e){}
+function hud(){$('res').innerHTML=Object.keys(RS).map(k=>`<span>${RS[k][0]} ${res[k]}</span>`).join('');try{localStorage.setItem(KEY+'r',JSON.stringify(res))}catch(e){}}
+hud();
+const rnd=n=>(Math.random()-.5)*n;
+function spot(o){do{o.position.set(rnd(160),0,rnd(160))}while(Math.abs(o.position.x-26)<8)}
+const loot=[];Object.keys(RS).forEach(k=>{const g=merge(RS[k][1]);for(let i=0;i<20;i++){const m=new T.Mesh(g,mat);m.name=k;spot(m);if(i<2)m.position.set(rnd(30)-6,0,rnd(8)+2);m.castShadow=true;loot.push(m);S.add(m)}});
+const COST={hut:{wood:20},tin:{wood:20,iron:15},pucca:{iron:40,gas:10,oil:10},mosque:{iron:30,wood:30},shop:{wood:25,iron:10},road:{oil:2},bridge:{wood:50,iron:50,oil:10}};
+
+// ঘাস, ফুল, মেঘ, ঢেউ
+function scatter(parts,n,span){const m=new T.InstancedMesh(merge(parts),mat,n);for(let i=0;i<n;i++){do{dummy.position.set(rnd(span),0,rnd(span))}while(Math.abs(dummy.position.x-26)<7);dummy.rotation.y=rnd(6);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)}m.frustumCulled=false;S.add(m);return m}
+const extra=[scatter([Co(.12,.5,'#5aa838',0,.25,0,3),Co(.1,.35,'#8fd35a',.2,.17,.1,3)],1800,150),scatter([Ball(.12,'#fff',0,.3,0),Ball(.12,'#ff6a3d',.4,.25,.2),Ball(.12,'#b77cf0',-.3,.25,.4)],350,140)];
+const clouds=[];const cg=merge([Ball(4,'#fff',0,0,0),Ball(3,'#fff',4,-.5,1),Ball(2.6,'#fff',-4,-.8,0)]);for(let i=0;i<12;i++){const m=new T.Mesh(cg,new T.MeshBasicMaterial({color:'#fff'}));m.position.set(rnd(200),32+rnd(8),rnd(200));clouds.push(m);S.add(m)}
+const wg=merge([B(2,.02,.15,'#d8f7ff',0,0,0)]);const waves=[];for(let i=0;i<60;i++){const m=new T.Mesh(wg,mat);m.position.set(26+rnd(5),.09,rnd(200));waves.push(m);S.add(m)}
+
+let build=false,pick='hut',rot=0,yaw=0,dist=14,pitch=.6,map=false,timer;
+$('who').onclick=()=>{[man,pal]=[pal,man];say(man===boy?'এখন ছেলেটিকে চালাচ্ছেন':'এখন মেয়েটিকে চালাচ্ছেন')};
+$('map').onclick=()=>{map=!map;$('map').classList.toggle('on',map)};
+function quality(h){sun.castShadow=h;R.setPixelRatio(Math.min(devicePixelRatio,h?1.75:1));size();extra.forEach(m=>m.visible=h);$('hq').textContent=h?'✨ হাই':'⚡ লো'}
+$('hq').onclick=()=>quality(!sun.castShadow);
+function say(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',3500)}
+function btn(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=()=>fn(b);$('bar').append(b);return b}
+function select(k,b){pick=k;[...$('bar').children].forEach(e=>e.classList.toggle('on',e===b))}
+btn('🔄 ঘোরান',()=>{rot=(rot+1)%4;say('দিক: '+rot*90+'°')});
+btn('❌ মুছুন',b=>select('del',b));
+for(const k in TYPES){const b=btn(TYPES[k][0],b=>select(k,b));if(k===pick)b.className='on'}
+$('mode').onclick=()=>{close();build=!build;$('mode').textContent=build?'🚶 ঘুরুন':'🔨 বানান';$('bar').style.display=build?'flex':'none';
+ $('joy').style.bottom=`calc(${build?112:60}px + env(safe-area-inset-bottom))`;say(build?'জিনিস বেছে নিয়ে মাটিতে ট্যাপ করুন':'')};
+let sure=0;
+$('reset').onclick=()=>{if(Date.now()-sure>3000){sure=Date.now();say('সব মুছে যাবে! নিশ্চিত হলে আবার চাপুন');return}close();items=starter();items.push(['bridge',26,0,0]);res={wood:100,iron:60,gas:30,oil:30};hud();save()};
+
+const ray=new T.Raycaster(),ground=new T.Plane(V(0,1,0),0);
+function place(px,py){
+ ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},C);
+ const p=ray.ray.intersectPlane(ground,V());if(!p)return;
+ let x=Math.round(p.x/4)*4;if(pick==='bridge'||(pick==='del'&&Math.abs(p.x-26)<6))x=26;const z=Math.round(p.z/4)*4;
+ if(Math.abs(x)>100||Math.abs(z)>100||(pick==='bridge'?Math.abs(p.x-26)>8:Math.abs(x-26)<6&&pick!=='del'))return say('এখানে বানানো যাবে না');
+ const here=items.map((it,i)=>i).filter(i=>items[i][1]===x&&items[i][2]===z);
+ if(pick==='del'){if(here.length){items.splice(here[here.length-1],1);save()}return}
+ const flat=k=>k==='road';
+ if(here.some(i=>flat(items[i][0])===flat(pick)))return say('জায়গাটা খালি নেই');
+ if(items.filter(i=>i[0]===pick).length>=MAX)return say('এই জিনিস আর বানানো যাবে না');
+ const c=COST[pick]||{};
+ if(Object.keys(c).some(k=>res[k]<c[k]))return say('লাগবে: '+Object.keys(c).map(k=>RS[k][0]+' '+c[k]).join(', '));
+ for(const k in c)res[k]-=c[k];hud();items.push([pick,x,z,pick==='bridge'?0:rot]);save();
+}
+
+// ট্যাপ করে এডিট
+let sel=null,moving=false;
+const ring=new T.Mesh(new T.RingGeometry(2.3,2.8,24),new T.MeshBasicMaterial({color:'#ffc531',side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.visible=false;S.add(ring);
+let looks={boy:0,girl:0};try{looks=JSON.parse(localStorage.getItem(KEY+'c'))||looks}catch(e){}
+for(const [m,k] of [[boy,'boy'],[girl,'girl']]){m.material=mat.clone();m.material.color.set(TINT[looks[k]]);m.name=k}
+function close(){sel=null;moving=false;ring.visible=false;$('edit').style.display='none'}
+function mark(){ring.visible=true;ring.position.set(sel[1],.2,sel[2])}
+function panel(list){const e=$('edit');e.innerHTML='';e.style.display='flex';
+ for(const [label,fn,col] of list){const b=document.createElement(col?'i':'button');if(col)b.style.background=col;else b.textContent=label;b.onclick=fn;e.append(b)}}
+function editItem(it){close();sel=it;mark();
+ const size=d=>{it[4]=it[4]||0;it[5]=Math.max(.6,Math.min(1.6,(it[5]||1)+d));save()};
+ const list=[['✋ সরান',()=>{moving=true;say('নতুন জায়গায় ট্যাপ করুন')}],['🔄 ঘোরান',()=>{it[3]=(it[3]+1)%4;save()}],['➕ বড়',()=>size(.15)],['➖ ছোট',()=>size(-.15)],['🗑️ মুছুন',()=>{items.splice(items.indexOf(it),1);save();close()}],['✔ শেষ',close]];
+ panel([...(it[0]==='bridge'?list.slice(4):list),...TINT.map((c,i)=>['',()=>{it[4]=i;save()},c])]);}
+function editMan(m){close();panel([...TINT.map((c,i)=>['',()=>{looks[m.name]=i;m.material.color.set(c);try{localStorage.setItem(KEY+'c',JSON.stringify(looks))}catch(e){}},c]),['✔ শেষ',close]]);say('পোশাকের রং বেছে নিন')}
+function tap(px,py){
+ ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},C);
+ if(moving){const p=ray.ray.intersectPlane(ground,V());if(!p)return;
+  const x=Math.round(p.x/4)*4,z=Math.round(p.z/4)*4;
+  if(Math.abs(x)>100||Math.abs(z)>100||Math.abs(x-26)<6||items.some(i=>i!==sel&&i[1]===x&&i[2]===z&&(i[0]==='road')===(sel[0]==='road')))return say('এখানে রাখা যাবে না');
+  sel[1]=x;sel[2]=z;moving=false;mark();save();return}
+ if(!(build&&pick==='del')){
+  const h=ray.intersectObjects([boy,girl,...Object.values(meshes)])[0];
+  if(h){if(h.object===boy||h.object===girl)return editMan(h.object);
+   const it=h.object.ids[h.instanceId];if(it&&!(build&&it[0]==='road'&&pick!=='road'))return editItem(it)}}
+ close();if(build)place(px,py);
+}
+
+// টাচ: জয়স্টিক, ক্যামেরা ঘোরানো, জুম, ট্যাপ
+let jx=0,jy=0,jid=null;const fingers=new Map(),joy=$('joy');
+function stick(e){const r=joy.getBoundingClientRect();let x=(e.clientX-r.left-60)/45,y=(e.clientY-r.top-60)/45,l=Math.hypot(x,y);if(l>1){x/=l;y/=l}jx=x;jy=y;$('knob').style.transform=`translate(${x*38}px,${y*38}px)`}
+joy.onpointerdown=e=>{jid=e.pointerId;joy.setPointerCapture(jid);stick(e)};
+joy.onpointermove=e=>{if(e.pointerId===jid)stick(e)};
+joy.onpointerup=joy.onpointercancel=()=>{jid=null;jx=jy=0;$('knob').style.transform=''};
+const cv=R.domElement;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,m:0})};
+cv.onpointermove=e=>{const f=fingers.get(e.pointerId);if(!f)return;const dx=e.clientX-f.x,dy=e.clientY-f.y;
+ if(fingers.size===2){const o=[...fingers.values()].find(v=>v!==f);const d=Math.hypot(f.x-o.x,f.y-o.y)-Math.hypot(e.clientX-o.x,e.clientY-o.y);dist=Math.max(7,Math.min(40,dist+d*.08));f.m=99}
+ else{yaw-=dx*.008;pitch=Math.max(.2,Math.min(1.3,pitch+dy*.005));f.m+=Math.abs(dx)+Math.abs(dy)}
+ f.x=e.clientX;f.y=e.clientY};
+cv.onpointerup=e=>{const f=fingers.get(e.pointerId);fingers.delete(e.pointerId);if(f&&f.m<10)tap(e.clientX,e.clientY)};
+cv.onpointercancel=e=>fingers.delete(e.pointerId);
+const keys={};onkeydown=e=>keys[e.key]=1;onkeyup=e=>keys[e.key]=0;
+
+const onBridge=z=>items.some(i=>i[0]==='bridge'&&Math.abs(z-i[2])<1.7);
+function blocked(x,z){
+ if(Math.abs(x)>100||Math.abs(z)>100||(Math.abs(x-26)<3.8&&!onBridge(z)))return true;
+ return items.some(([t,a,b,,,sc=1])=>{const r=TYPES[t][2]*sc;return r&&Math.hypot(x-a,z-b)<r&&Math.hypot(x-a,z-b)<Math.hypot(man.position.x-a,man.position.z-b)});
+}
+const clock=new T.Clock();let walk=0;
+R.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),.05);
+ const x=jx+(keys.ArrowRight||0)-(keys.ArrowLeft||0),y=jy+(keys.ArrowDown||0)-(keys.ArrowUp||0),p=man.position;
+ if(Math.hypot(x,y)>.1){
+  const dx=x*Math.cos(yaw)+y*Math.sin(yaw),dz=-x*Math.sin(yaw)+y*Math.cos(yaw);
+  if(!blocked(p.x+dx*8*dt,p.z))p.x+=dx*8*dt;
+  if(!blocked(p.x,p.z+dz*8*dt))p.z+=dz*8*dt;
+  man.rotation.y=Math.atan2(dx,dz);walk+=dt*12;
+ }else walk=0;
+ p.y=(Math.abs(p.x-26)<6&&onBridge(p.z)?.35:0)+Math.abs(Math.sin(walk))*.15;
+ const gap=Math.hypot(p.x-pal.position.x,p.z-pal.position.z);
+ if(gap>2.2){const q=pal.position,k=Math.min(1,dt*(gap>12?8:2.5));pal.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);q.lerp(p,k*(gap-2)/gap)}
+ for(const o of loot)if(Math.hypot(p.x-o.position.x,p.z-o.position.z)<1.5){res[o.name]+=10;hud();say(RS[o.name][0]+' +১০');spot(o)}
+ for(const c of clouds){c.position.x+=dt*1.2;if(c.position.x>120)c.position.x=-120}
+ for(const w of waves){w.position.z+=dt*3;if(w.position.z>100)w.position.z=-100}
+ const d=map?90:dist,a=map?1.45:pitch;
+ C.position.lerp(V(p.x+Math.sin(yaw)*Math.cos(a)*d,Math.sin(a)*d+1,p.z+Math.cos(yaw)*Math.cos(a)*d),1-Math.exp(-dt*9));
+ S.fog.far=map?300:200;C.lookAt(p.x,1,p.z);
+ sun.position.set(p.x+18,35,p.z+12);sun.target.position.set(p.x,0,p.z);
+ R.render(S,C);
+});
+say('Village Life BD — জয়স্টিকে হাঁটুন, স্ক্রিন টেনে চারপাশ দেখুন');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
