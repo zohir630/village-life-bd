@@ -21,13 +21,18 @@ button.on{background:#ffc531}
 #joy{position:fixed;left:20px;bottom:calc(60px + env(safe-area-inset-bottom));width:120px;height:120px;border-radius:50%;background:#0003;border:3px solid #fff9}
 #knob{position:absolute;left:35px;top:35px;width:44px;height:44px;border-radius:50%;background:#fff6dc;border:2px solid #3b2a1a}
 #msg{position:fixed;top:110px;left:0;right:0;text-align:center;color:#fff;font-weight:700;text-shadow:0 2px 3px #000a;pointer-events:none;padding:0 12px}
+#aim{position:fixed;width:18px;height:18px;margin:-9px;pointer-events:none;filter:drop-shadow(0 0 2px #000);background:linear-gradient(#fff,#fff) center/100% 2px no-repeat,linear-gradient(#fff,#fff) center/2px 100% no-repeat}
+#act{position:fixed;right:14px;bottom:100px;width:130px;flex-wrap:wrap;display:flex;gap:10px}#act button{width:60px;height:60px;border-radius:50%;font-size:24px}
+#set{position:fixed;inset:54px 15% 50px;display:none;overflow:auto;background:#fff6dc;border:3px solid #3b2a1a;border-radius:14px;padding:10px;flex-direction:column;gap:8px;touch-action:pan-y;z-index:3}
+#turn{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#2f7d4a;color:#fff;font-size:22px;text-align:center;z-index:9}
+@media(orientation:portrait){#turn{display:flex}}
 </style>
 </head>
 <body>
-<div id="top"><button id="mode">🔨 বানান</button><button id="map">🗺️ ম্যাপ</button><button id="who">👤 বদলান</button><button id="hq">✨ হাই</button><button id="reset">🗑️ নতুন গ্রাম</button></div>
+<div id="top"><button id="mode">🔨 বানান</button><button id="map">🗺️ ম্যাপ</button><button id="who">👤 বদলান</button><button id="hq">✨ হাই</button><button id="gear">⚙️</button><button id="full">⛶</button><button id="reset">🗑️ নতুন গ্রাম</button></div>
 <div id="msg"></div>
 <div id="joy"><div id="knob"></div></div>
-<div id="bar"></div><div id="res"></div><div id="edit"></div>
+<div id="bar"></div><div id="res"></div><div id="edit"></div><div id="aim"></div><div id="act"><button id="put">➕</button><button id="take">✊</button><button id="run">🏃</button><button id="jump">⤴️</button></div><div id="set"></div><div id="turn">📱↻<br>ফোন ঘুরিয়ে আড়াআড়ি ধরুন</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const T=THREE,$=id=>document.getElementById(id),V=(x,y,z)=>new T.Vector3(x,y,z);
@@ -37,7 +42,7 @@ const S=new T.Scene();S.background=new T.Color('#9fdcff');S.fog=new T.Fog('#bfe8
 const C=new T.PerspectiveCamera(55,1,1,260);
 function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix()}
 onresize=size;size();
-S.add(new T.HemisphereLight('#ffffff','#7a9a5a',.55));
+const hemi=new T.HemisphereLight('#ffffff','#7a9a5a',.55);S.add(hemi);
 const sun=new T.DirectionalLight('#fff1d0',.65);sun.position.set(5,10,3);S.add(sun,sun.target);
 R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.002;
 Object.assign(sun.shadow.camera,{left:-35,right:35,top:35,bottom:-35,far:90});
@@ -79,13 +84,39 @@ const TYPES={
  pond:['💧 পুকুর',[Cy(2.1,.12,'#b99a68',0,.06,0,12),Cy(1.8,.14,'#3bb6d6',0,.08,0,12)],1.8],
  road:['🟫 রাস্তা',[B(4,.08,4,'#d8b27a',0,.04,0)],0],
  bridge:['🌉 ব্রিজ',[B(12,.3,4,'#a8785a',0,.2,0),B(12,.2,.2,'#7a4a30',0,1,1.9),B(12,.2,.2,'#7a4a30',0,1,-1.9),...[-5,-2.5,0,2.5,5].flatMap(x=>[B(.25,.9,.25,'#7a4a30',x,.7,1.9),B(.25,.9,.25,'#7a4a30',x,.7,-1.9)])],0]
+ ,brick:['🧱 ইটের রাস্তা',[B(4,.1,4,'#b5563c',0,.05,0),B(4,.02,.12,'#e0a08a',0,.11,-1),B(4,.02,.12,'#e0a08a',0,.11,1)],0],
+ pitch:['⬛ পাকা রাস্তা',[B(4,.1,4,'#4a4e55',0,.05,0),B(1.6,.02,.2,'#fff',0,.11,0)],0],
+ school:['🏫 স্কুল',[B(3.8,2.2,2.4,'#f7d774',0,1.1,0),Co(3,1,'#2d6f9a',0,2.7,0),door(1.22),win(-1.2,1.2,1.22),win(1.2,1.2,1.22),Cy(.06,3.6,'#888',1.9,1.8,1.6),B(.8,.5,.05,'#0a7a4a',2.3,3.3,1.6)],2],
+ hospital:['🏥 হাসপাতাল',[B(3.6,3,2.8,'#f4f8fb',0,1.5,0),B(.9,.25,.1,'#e8303a',0,2.4,1.42),B(.25,.9,.1,'#e8303a',0,2.4,1.42),door(1.42,'#3f8fc4')],2.1],
+ well:['🚰 টিউবওয়েল',[Cy(.8,.2,'#aaa',0,.1,0,8),Cy(.14,1.4,'#2f8f6a',0,.8,0),B(.8,.12,.12,'#2f8f6a',.4,1.45,0)],.6],
+ hay:['🟡 খড়ের গাদা',[Cy(1,1.2,'#d9b04a',0,.6,0,9),Co(1.15,1.3,'#e8c560',0,1.85,0,9)],1],
+ banana:['🍌 কলাগাছ',[Cy(.18,1.8,'#7fae4a',0,.9,0),B(2.2,.08,.6,'#5cc040',0,1.9,0),B(.6,.08,2.2,'#48a838',0,2,0),Ball(.25,'#f2d230',.25,1.5,0)],.3],
+ cow:['🐄 গরু',[B(1.5,.8,.7,'#a8603a',0,.9,0),B(.55,.55,.5,'#8a4a2a',.95,1.35,0),...[-.55,.55].flatMap(x=>[B(.18,.55,.18,'#5a3418',x,.28,.22),B(.18,.55,.18,'#5a3418',x,.28,-.22)])],.8],
+ boat:['🛶 নৌকা',[B(2.6,.4,1,'#8a5a2b',0,.1,0),Co(.5,1,'#8a5a2b',1.7,.2,0,4),B(1,.7,1.05,'#c9a05a',-.3,.7,0)],0],
+ fence:['🚧 বেড়া',[B(4,.12,.12,'#a87a48',0,.8,0),B(4,.12,.12,'#a87a48',0,.45,0),...[-1.8,-.9,0,.9,1.8].map(x=>B(.16,1,.16,'#8a5a32',x,.5,0))],.5],
+ lamp:['💡 ল্যাম্পপোস্ট',[Cy(.1,3,'#444',0,1.5,0),Ball(.3,'#ffe27a',0,3.1,0)],.3]
 };
 
 // মাটি, নদী, সেতু, দূরের পাহাড়
-const still=[B(240,1,240,'#79c150',0,-.5,0),B(10,.04,240,'#d9c58c',26,.02,0),B(7,.06,240,'#36aad0',26,.04,0)];
-for(let i=0;i<18;i++){const a=i/18*6.28;still.push(Co(16+i%3*5,18+i%4*4,i%2?'#6fa38a':'#86b59a',Math.cos(a)*115,8,Math.sin(a)*115,6,i))}
-const world=new T.Mesh(merge(still),mat);S.add(world);world.receiveShadow=true;
-
+const riverX=z=>26+7*Math.sin(z/28),sm=(a,b,v)=>{v=Math.max(0,Math.min(1,(v-a)/(b-a)));return v*v*(3-2*v)};
+function H(x,z){
+ const water=Math.min(Math.abs(x-riverX(z))-4,x<riverX(z)?Math.abs(z+40-5*Math.sin(x/14))-2:99,Math.hypot(x+48,z-42)-16);
+ const hill=sm(34,75,Math.hypot(x,z))*sm(2,16,water)*(4+3.5*Math.sin(x/13)*Math.cos(z/17)+2*Math.sin((x+z)/9));
+ return hill-1.8*(1-sm(-1,2.5,water))}
+const wet=(x,z)=>H(x,z)<-.55;
+const gg=new T.PlaneGeometry(240,240,120,120);gg.rotateX(-Math.PI/2);
+const gp=gg.attributes.position,gc=[],col=new T.Color();
+for(let i=0;i<gp.count;i++){const x=gp.getX(i),z=gp.getZ(i),h=H(x,z);gp.setY(i,h);
+ col.set(h<-.9?'#8a7a52':h<-.2?'#d9c58c':h>5?'#5f9a48':Math.sin(x*.3)*Math.sin(z*.23)>.3?'#8acb52':'#74bd4c');gc.push(col.r,col.g,col.b)}
+gg.setAttribute('color',new T.Float32BufferAttribute(gc,3));gg.computeVertexNormals();
+const world=new T.Mesh(gg,mat);world.receiveShadow=true;S.add(world);
+const water=new T.Mesh(new T.PlaneGeometry(240,240),new T.MeshToonMaterial({color:'#2fa8d8',transparent:true,opacity:.82,gradientMap:gm}));water.rotation.x=-Math.PI/2;water.position.y=-.6;S.add(water);
+const far=[];for(let i=0;i<18;i++){const a=i/18*6.28;far.push(Co(16+i%3*5,22+i%4*5,i%2?'#6fa38a':'#86b59a',Math.cos(a)*135,8,Math.sin(a)*135,6,i))}
+S.add(new T.Mesh(merge(far),mat));
+const FLAT=['road','brick','pitch','paddy'],isRoad=k=>k==='road'||k==='brick'||k==='pitch',UP=V(0,1,0),tilt=new T.Quaternion();
+function orient(t,x,z,r){
+ dummy.position.set(x,t==='boat'?Math.max(H(x,z),-.6):t==='bridge'?0:H(x,z),z);dummy.quaternion.setFromAxisAngle(UP,r*Math.PI/2);
+ if(FLAT.includes(t)){const n=V(H(x-2,z)-H(x+2,z),4,H(x,z-2)-H(x,z+2)).normalize();dummy.quaternion.premultiply(tilt.setFromUnitVectors(UP,n));dummy.position.y+=.06}}
 const imat=mat.clone(),white=new T.Color('#fff'),TINT=['#ffffff','#ff9a8a','#8fc0ff','#a8f08a','#ffe066','#d3a6ff'],KEY='vlbd-v1',MAX=500,meshes={},dummy=new T.Object3D();
 for(const k in TYPES){const m=new T.InstancedMesh(merge(TYPES[k][1]),imat,MAX);for(let i=0;i<MAX;i++)m.setColorAt(i,white);m.ids=[];m.count=0;m.frustumCulled=false;m.castShadow=m.receiveShadow=true;meshes[k]=m;S.add(m)}
 function starter(){
@@ -93,7 +124,7 @@ function starter(){
  a.push(['hut',-12,-8,0],['tin',-4,-8,0],['shop',4,-4,0],['mosque',12,-8,0],['pucca',-12,8,2],['hut',-4,8,2],['pond',8,8,0],['paddy',-24,-8,0],['paddy',-20,-8,0],['paddy',-24,-12,0],['paddy',-20,-12,0]);
  let s=7;const r=()=>(s=s*16807%2147483647)/2147483647;
  for(let i=0;i<150;i++){const x=Math.round((r()*180-90)/4)*4,z=Math.round((r()*180-90)/4)*4;
-  if(Math.abs(z)>14&&Math.abs(x-26)>7)a.push([i%4?'tree':'palm',x,z,i%4])}
+  if(Math.abs(z)>14&&!wet(x,z))a.push([i%4?'tree':'palm',x,z,i%4])}
  return a;
 }
 let items;try{items=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -101,9 +132,9 @@ if(!Array.isArray(items))items=starter();
 if(!items.some(i=>i[0]==='bridge'))items.push(['bridge',26,0,0]);
 function draw(){
  for(const k in meshes){const m=meshes[k];let n=0;
-  for(const it of items){const [t,x,z,r,c=0,sc=1]=it;if(t===k&&n<MAX){m.ids[n]=it;m.setColorAt(n,new T.Color(TINT[c]));dummy.scale.setScalar(sc);dummy.position.set(x,0,z);dummy.rotation.y=r*Math.PI/2;dummy.updateMatrix();m.setMatrixAt(n++,dummy.matrix)}}
+  for(const it of items){const [t,x,z,r,c=0,sc=1]=it;if(t===k&&n<MAX){m.ids[n]=it;m.setColorAt(n,new T.Color(TINT[c]));dummy.scale.setScalar(sc);orient(t,x,z,r);dummy.updateMatrix();m.setMatrixAt(n++,dummy.matrix)}}
   m.count=n;m.instanceMatrix.needsUpdate=true;m.instanceColor.needsUpdate=true}
- dummy.scale.setScalar(1);
+ dummy.scale.setScalar(1);dummy.rotation.set(0,0,0);
 }
 function save(){draw();try{localStorage.setItem(KEY,JSON.stringify(items))}catch(e){say('সেভ করা যাচ্ছে না')}}
 draw();
@@ -120,15 +151,15 @@ let res={wood:100,iron:60,gas:30,oil:30};try{res=JSON.parse(localStorage.getItem
 function hud(){$('res').innerHTML=Object.keys(RS).map(k=>`<span>${RS[k][0]} ${res[k]}</span>`).join('');try{localStorage.setItem(KEY+'r',JSON.stringify(res))}catch(e){}}
 hud();
 const rnd=n=>(Math.random()-.5)*n;
-function spot(o){do{o.position.set(rnd(160),0,rnd(160))}while(Math.abs(o.position.x-26)<8)}
+function spot(o){do{o.position.set(rnd(160),0,rnd(160))}while(wet(o.position.x,o.position.z));o.position.y=H(o.position.x,o.position.z)}
 const loot=[];Object.keys(RS).forEach(k=>{const g=merge(RS[k][1]);for(let i=0;i<20;i++){const m=new T.Mesh(g,mat);m.name=k;spot(m);if(i<2)m.position.set(rnd(30)-6,0,rnd(8)+2);m.castShadow=true;loot.push(m);S.add(m)}});
-const COST={hut:{wood:20},tin:{wood:20,iron:15},pucca:{iron:40,gas:10,oil:10},mosque:{iron:30,wood:30},shop:{wood:25,iron:10},road:{oil:2},bridge:{wood:50,iron:50,oil:10}};
+const COST={hut:{wood:20},tin:{wood:20,iron:15},pucca:{iron:40,gas:10,oil:10},mosque:{iron:30,wood:30},shop:{wood:25,iron:10},road:{oil:2},brick:{iron:2},pitch:{oil:5},school:{wood:30,iron:20},hospital:{iron:40,gas:10},boat:{wood:20},bridge:{wood:50,iron:50,oil:10}};
 
 // ঘাস, ফুল, মেঘ, ঢেউ
-function scatter(parts,n,span){const m=new T.InstancedMesh(merge(parts),mat,n);for(let i=0;i<n;i++){do{dummy.position.set(rnd(span),0,rnd(span))}while(Math.abs(dummy.position.x-26)<7);dummy.rotation.y=rnd(6);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)}m.frustumCulled=false;S.add(m);return m}
+function scatter(parts,n,span){const m=new T.InstancedMesh(merge(parts),mat,n);for(let i=0;i<n;i++){do{dummy.position.set(rnd(span),0,rnd(span))}while(wet(dummy.position.x,dummy.position.z));dummy.position.y=H(dummy.position.x,dummy.position.z);dummy.rotation.set(0,rnd(6),0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix)}m.frustumCulled=false;S.add(m);return m}
 const extra=[scatter([Co(.12,.5,'#5aa838',0,.25,0,3),Co(.1,.35,'#8fd35a',.2,.17,.1,3)],1800,150),scatter([Ball(.12,'#fff',0,.3,0),Ball(.12,'#ff6a3d',.4,.25,.2),Ball(.12,'#b77cf0',-.3,.25,.4)],350,140)];
 const clouds=[];const cg=merge([Ball(4,'#fff',0,0,0),Ball(3,'#fff',4,-.5,1),Ball(2.6,'#fff',-4,-.8,0)]);for(let i=0;i<12;i++){const m=new T.Mesh(cg,new T.MeshBasicMaterial({color:'#fff'}));m.position.set(rnd(200),32+rnd(8),rnd(200));clouds.push(m);S.add(m)}
-const wg=merge([B(2,.02,.15,'#d8f7ff',0,0,0)]);const waves=[];for(let i=0;i<60;i++){const m=new T.Mesh(wg,mat);m.position.set(26+rnd(5),.09,rnd(200));waves.push(m);S.add(m)}
+const wg=merge([B(2,.02,.15,'#d8f7ff',0,0,0)]);const waves=[];for(let i=0;i<60;i++){const m=new T.Mesh(wg,mat);const z=rnd(200);m.position.set(riverX(z)+rnd(5),-.55,z);waves.push(m);S.add(m)}
 
 let build=false,pick='hut',rot=0,yaw=0,dist=14,pitch=.6,map=false,timer;
 $('who').onclick=()=>{[man,pal]=[pal,man];say(man===boy?'এখন ছেলেটিকে চালাচ্ছেন':'এখন মেয়েটিকে চালাচ্ছেন')};
@@ -138,28 +169,37 @@ $('hq').onclick=()=>quality(!sun.castShadow);
 function say(t){$('msg').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('msg').textContent='',3500)}
 function btn(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=()=>fn(b);$('bar').append(b);return b}
 function select(k,b){pick=k;[...$('bar').children].forEach(e=>e.classList.toggle('on',e===b))}
-btn('🔄 ঘোরান',()=>{rot=(rot+1)%4;say('দিক: '+rot*90+'°')});
-btn('❌ মুছুন',b=>select('del',b));
-for(const k in TYPES){const b=btn(TYPES[k][0],b=>select(k,b));if(k===pick)b.className='on'}
+const CATS={'🏠 ঘর':['hut','tin','pucca','mosque','shop','school','hospital'],'🌳 প্রকৃতি':['tree','palm','banana','paddy','pond','hay','cow','boat'],'🛣️ রাস্তা':['road','brick','pitch','bridge','fence','lamp','well']};
+let cat='🏠 ঘর';
+function bar(){$('bar').innerHTML='';
+ for(const c in CATS)btn(c,()=>{cat=c;bar()}).className=c===cat?'on':'';
+ btn('🔄 ঘোরান',()=>{rot=(rot+1)%4;say('দিক: '+rot*90+'°')});
+ btn('❌ মুছুন',b=>select('del',b)).className=pick==='del'?'on':'';
+ for(const k of CATS[cat])btn(TYPES[k][0],b=>select(k,b)).className=k===pick?'on':''}
+bar();
 $('mode').onclick=()=>{close();build=!build;$('mode').textContent=build?'🚶 ঘুরুন':'🔨 বানান';$('bar').style.display=build?'flex':'none';
  $('joy').style.bottom=`calc(${build?112:60}px + env(safe-area-inset-bottom))`;say(build?'জিনিস বেছে নিয়ে মাটিতে ট্যাপ করুন':'')};
 let sure=0;
 $('reset').onclick=()=>{if(Date.now()-sure>3000){sure=Date.now();say('সব মুছে যাবে! নিশ্চিত হলে আবার চাপুন');return}close();items=starter();items.push(['bridge',26,0,0]);res={wood:100,iron:60,gas:30,oil:30};hud();save()};
 
 const ray=new T.Raycaster(),ground=new T.Plane(V(0,1,0),0);
+function hitGround(px,py){ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},C);const h=ray.intersectObject(world)[0];return h&&h.point}
+const snap=p=>[Math.round(p.x/4)*4,Math.round(p.z/4)*4];
+function free(t,x,z,me){
+ if(Math.abs(x)>100||Math.abs(z)>100)return false;
+ if(t!=='bridge'&&(t==='boat')!==wet(x,z))return false;
+ return !items.some(i=>i!==me&&i[1]===x&&i[2]===z&&isRoad(i[0])===isRoad(t))}
 function place(px,py){
- ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},C);
- const p=ray.ray.intersectPlane(ground,V());if(!p)return;
- let x=Math.round(p.x/4)*4;if(pick==='bridge'||(pick==='del'&&Math.abs(p.x-26)<6))x=26;const z=Math.round(p.z/4)*4;
- if(Math.abs(x)>100||Math.abs(z)>100||(pick==='bridge'?Math.abs(p.x-26)>8:Math.abs(x-26)<6&&pick!=='del'))return say('এখানে বানানো যাবে না');
- const here=items.map((it,i)=>i).filter(i=>items[i][1]===x&&items[i][2]===z);
- if(pick==='del'){if(here.length){items.splice(here[here.length-1],1);save()}return}
- const flat=k=>k==='road';
- if(here.some(i=>flat(items[i][0])===flat(pick)))return say('জায়গাটা খালি নেই');
+ placeAt(hitGround(px,py))}
+function placeAt(p){
+ if(!p)return;let[x,z]=snap(p),r=rot;
+ if(pick==='del'){const i=items.map(i=>i[1]===x&&i[2]===z).lastIndexOf(true);if(i>=0){items.splice(i,1);save()}return}
+ if(pick==='bridge'&&Math.abs(p.x-riverX(p.z))<9){x=Math.round(riverX(z));r=0}
+ if(!free(pick,x,z))return say(pick==='boat'?'নৌকা পানিতে রাখুন':'এখানে বসানো যাবে না');
  if(items.filter(i=>i[0]===pick).length>=MAX)return say('এই জিনিস আর বানানো যাবে না');
  const c=COST[pick]||{};
  if(Object.keys(c).some(k=>res[k]<c[k]))return say('লাগবে: '+Object.keys(c).map(k=>RS[k][0]+' '+c[k]).join(', '));
- for(const k in c)res[k]-=c[k];hud();items.push([pick,x,z,pick==='bridge'?0:rot]);save();
+ for(const k in c)res[k]-=c[k];hud();items.push([pick,x,z,r]);save();
 }
 
 // ট্যাপ করে এডিট
@@ -168,7 +208,7 @@ const ring=new T.Mesh(new T.RingGeometry(2.3,2.8,24),new T.MeshBasicMaterial({co
 let looks={boy:0,girl:0};try{looks=JSON.parse(localStorage.getItem(KEY+'c'))||looks}catch(e){}
 for(const [m,k] of [[boy,'boy'],[girl,'girl']]){m.material=mat.clone();m.material.color.set(TINT[looks[k]]);m.name=k}
 function close(){sel=null;moving=false;ring.visible=false;$('edit').style.display='none'}
-function mark(){ring.visible=true;ring.position.set(sel[1],.2,sel[2])}
+function mark(){ring.visible=true;ring.position.set(sel[1],Math.max(H(sel[1],sel[2]),0)+.3,sel[2])}
 function panel(list){const e=$('edit');e.innerHTML='';e.style.display='flex';
  for(const [label,fn,col] of list){const b=document.createElement(col?'i':'button');if(col)b.style.background=col;else b.textContent=label;b.onclick=fn;e.append(b)}}
 function editItem(it){close();sel=it;mark();
@@ -178,14 +218,14 @@ function editItem(it){close();sel=it;mark();
 function editMan(m){close();panel([...TINT.map((c,i)=>['',()=>{looks[m.name]=i;m.material.color.set(c);try{localStorage.setItem(KEY+'c',JSON.stringify(looks))}catch(e){}},c]),['✔ শেষ',close]]);say('পোশাকের রং বেছে নিন')}
 function tap(px,py){
  ray.setFromCamera({x:px/innerWidth*2-1,y:1-py/innerHeight*2},C);
- if(moving){const p=ray.ray.intersectPlane(ground,V());if(!p)return;
+ if(moving){const p=hitGround(px,py);if(!p)return;
   const x=Math.round(p.x/4)*4,z=Math.round(p.z/4)*4;
-  if(Math.abs(x)>100||Math.abs(z)>100||Math.abs(x-26)<6||items.some(i=>i!==sel&&i[1]===x&&i[2]===z&&(i[0]==='road')===(sel[0]==='road')))return say('এখানে রাখা যাবে না');
+  if(!free(sel[0],x,z,sel))return say('এখানে রাখা যাবে না');
   sel[1]=x;sel[2]=z;moving=false;mark();save();return}
  if(!(build&&pick==='del')){
   const h=ray.intersectObjects([boy,girl,...Object.values(meshes)])[0];
   if(h){if(h.object===boy||h.object===girl)return editMan(h.object);
-   const it=h.object.ids[h.instanceId];if(it&&!(build&&it[0]==='road'&&pick!=='road'))return editItem(it)}}
+   const it=h.object.ids[h.instanceId];if(it&&!(build&&isRoad(it[0])&&!isRoad(pick)))return editItem(it)}}
  close();if(build)place(px,py);
 }
 
@@ -199,39 +239,85 @@ const cv=R.domElement;
 cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);fingers.set(e.pointerId,{x:e.clientX,y:e.clientY,m:0})};
 cv.onpointermove=e=>{const f=fingers.get(e.pointerId);if(!f)return;const dx=e.clientX-f.x,dy=e.clientY-f.y;
  if(fingers.size===2){const o=[...fingers.values()].find(v=>v!==f);const d=Math.hypot(f.x-o.x,f.y-o.y)-Math.hypot(e.clientX-o.x,e.clientY-o.y);dist=Math.max(7,Math.min(40,dist+d*.08));f.m=99}
- else{yaw-=dx*.008;pitch=Math.max(.2,Math.min(1.3,pitch+dy*.005));f.m+=Math.abs(dx)+Math.abs(dy)}
+ else{yaw-=dx*.008;man.rotation.y=yaw+Math.PI;pitch=Math.max(.2,Math.min(1.3,pitch+dy*.005));f.m+=Math.abs(dx)+Math.abs(dy)}
  f.x=e.clientX;f.y=e.clientY};
 cv.onpointerup=e=>{const f=fingers.get(e.pointerId);fingers.delete(e.pointerId);if(f&&f.m<10)tap(e.clientX,e.clientY)};
 cv.onpointercancel=e=>fingers.delete(e.pointerId);
 const keys={};onkeydown=e=>keys[e.key]=1;onkeyup=e=>keys[e.key]=0;
 
-const onBridge=z=>items.some(i=>i[0]==='bridge'&&Math.abs(z-i[2])<1.7);
+const onBridge=(x,z)=>items.some(([t,a,b,r])=>t==='bridge'&&Math.abs(r%2?z-b:x-a)<6.3&&Math.abs(r%2?x-a:z-b)<1.8);
+const floor=(x,z)=>onBridge(x,z)?Math.max(.35,H(x,z)):H(x,z);
 function blocked(x,z){
- if(Math.abs(x)>100||Math.abs(z)>100||(Math.abs(x-26)<3.8&&!onBridge(z)))return true;
+ if(Math.abs(x)>100||Math.abs(z)>100||(wet(x,z)&&!onBridge(x,z)))return true;
  return items.some(([t,a,b,,,sc=1])=>{const r=TYPES[t][2]*sc;return r&&Math.hypot(x-a,z-b)<r&&Math.hypot(x-a,z-b)<Math.hypot(man.position.x-a,man.position.z-b)});
 }
 const clock=new T.Clock();let walk=0;
 R.setAnimationLoop(()=>{
- const dt=Math.min(clock.getDelta(),.05);
+ const dt=Math.min(clock.getDelta(),.05),sp=cfg.speed*(running?1.8:1);
+ if(rain.visible){rain.position.set(man.position.x,-(clock.elapsedTime*25%20),man.position.z)}
  const x=jx+(keys.ArrowRight||0)-(keys.ArrowLeft||0),y=jy+(keys.ArrowDown||0)-(keys.ArrowUp||0),p=man.position;
  if(Math.hypot(x,y)>.1){
   const dx=x*Math.cos(yaw)+y*Math.sin(yaw),dz=-x*Math.sin(yaw)+y*Math.cos(yaw);
-  if(!blocked(p.x+dx*8*dt,p.z))p.x+=dx*8*dt;
-  if(!blocked(p.x,p.z+dz*8*dt))p.z+=dz*8*dt;
+  if(!blocked(p.x+dx*sp*dt,p.z))p.x+=dx*sp*dt;
+  if(!blocked(p.x,p.z+dz*sp*dt))p.z+=dz*sp*dt;
   man.rotation.y=Math.atan2(dx,dz);walk+=dt*12;
  }else walk=0;
- p.y=(Math.abs(p.x-26)<6&&onBridge(p.z)?.35:0)+Math.abs(Math.sin(walk))*.15;
+ air=Math.max(0,air+vy*dt);vy=air>0?vy-22*dt:0;p.y=floor(p.x,p.z)+air+Math.abs(Math.sin(walk))*.15;
  const gap=Math.hypot(p.x-pal.position.x,p.z-pal.position.z);
- if(gap>2.2){const q=pal.position,k=Math.min(1,dt*(gap>12?8:2.5));pal.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);q.lerp(p,k*(gap-2)/gap)}
+ if(gap>2.2){const q=pal.position,k=Math.min(1,dt*(gap>12?8:2.5));pal.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);q.lerp(p,k*(gap-2)/gap);q.y=floor(q.x,q.z)}
  for(const o of loot)if(Math.hypot(p.x-o.position.x,p.z-o.position.z)<1.5){res[o.name]+=10;hud();say(RS[o.name][0]+' +১০');spot(o)}
  for(const c of clouds){c.position.x+=dt*1.2;if(c.position.x>120)c.position.x=-120}
- for(const w of waves){w.position.z+=dt*3;if(w.position.z>100)w.position.z=-100}
+ for(const w of waves){w.position.z+=dt*3;if(w.position.z>100)w.position.z=-100;w.position.x=riverX(w.position.z)+rnd(5)}
  const d=map?90:dist,a=map?1.45:pitch;
- C.position.lerp(V(p.x+Math.sin(yaw)*Math.cos(a)*d,Math.sin(a)*d+1,p.z+Math.cos(yaw)*Math.cos(a)*d),1-Math.exp(-dt*9));
- S.fog.far=map?300:200;C.lookAt(p.x,1,p.z);
- sun.position.set(p.x+18,35,p.z+12);sun.target.position.set(p.x,0,p.z);
+ C.position.lerp(V(p.x+Math.sin(yaw)*Math.cos(a)*d,p.y+Math.sin(a)*d+1,p.z+Math.cos(yaw)*Math.cos(a)*d),1-Math.exp(-dt*9));
+ S.fog.far=map?300:200;C.lookAt(p.x,p.y+1,p.z);C.position.y=Math.max(C.position.y,H(C.position.x,C.position.z)+2);
+ sun.position.set(p.x+18,p.y+35,p.z+12);sun.target.position.set(p.x,p.y,p.z);
+ aimUpdate();
  R.render(S,C);
 });
+// সেটিংস
+let running=false,air=0,vy=0,cfg={speed:8,sky:0,rain:0,left:0,dist:14};try{cfg=Object.assign(cfg,JSON.parse(localStorage.getItem(KEY+'s')))}catch(e){}
+const rp=[];for(let i=0;i<900;i++)rp.push(rnd(60),Math.random()*40,rnd(60));
+const rg=new T.BufferGeometry();rg.setAttribute('position',new T.Float32BufferAttribute(rp,3));
+const rain=new T.Points(rg,new T.PointsMaterial({color:'#dff4ff',size:.18}));rain.frustumCulled=false;S.add(rain);
+const SKY=[['☀️ দিন','#9fdcff',.55,.65],['🌇 বিকাল','#ffb980',.45,.55],['🌙 রাত','#1b2a55',.3,.2]];
+function apply(){const k=SKY[cfg.sky];S.background.set(k[1]);S.fog.color.set(k[1]);hemi.intensity=k[2];sun.intensity=k[3];rain.visible=!!cfg.rain;dist=cfg.dist;
+ $('joy').style.left=cfg.left?'auto':'20px';$('joy').style.right=cfg.left?'20px':'auto';$('act').style.left=cfg.left?'14px':'auto';$('act').style.right=cfg.left?'auto':'14px';
+ try{localStorage.setItem(KEY+'s',JSON.stringify(cfg))}catch(e){}}
+function settings(){const e=$('set');e.innerHTML='';
+ const add=(t,fn)=>{const b=document.createElement('button');b.textContent=t;b.onclick=()=>{fn();apply();if(e.style.display!=='none')settings()};e.append(b)};
+ add('আকাশ: '+SKY[cfg.sky][0],()=>cfg.sky=(cfg.sky+1)%3);
+ add('🌧️ বৃষ্টি: '+(cfg.rain?'চালু':'বন্ধ'),()=>cfg.rain^=1);
+ add('🚶 হাঁটার গতি: '+cfg.speed,()=>cfg.speed=cfg.speed>=14?5:cfg.speed+3);
+ add('🎥 ক্যামেরা দূরত্ব: '+cfg.dist,()=>cfg.dist=cfg.dist>=30?10:cfg.dist+4);
+ add('🕹️ জয়স্টিক: '+(cfg.left?'ডানে':'বামে'),()=>cfg.left^=1);
+ add('✨ গ্রাফিক্স: '+(sun.castShadow?'হাই':'লো'),()=>quality(!sun.castShadow));
+ add('✔ বন্ধ করুন',()=>e.style.display='none')}
+$('gear').onclick=()=>{$('set').style.display='flex';settings()};apply();
+$('full').onclick=async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){say('ফোনের অটো-রোটেট চালু করে ঘুরিয়ে ধরুন')}};
+$('run').onclick=()=>{running=!running;$('run').classList.toggle('on',running)};
+$('jump').onclick=()=>{if(!air){vy=8;air=.01}};
+// Aim: ক্যারেক্টারের সামনে
+let held=null,painting=false,last='';
+function under(x,z){return items.filter(i=>i[1]===x&&i[2]===z).sort((a,b)=>isRoad(a[0])-isRoad(b[0]))[0]}
+const aimAt=()=>V(man.position.x+Math.sin(man.rotation.y)*6,0,man.position.z+Math.cos(man.rotation.y)*6);
+function drop(){if(!held)return;held=null;save();close();$('take').classList.remove('on')}
+$('take').onclick=()=>{if(held){drop();return say('রেখে দিলাম')}
+ close();const[x,z]=snap(aimAt()),it=under(x,z);if(!it)return say('Aim কোনো জিনিসের ওপর রাখুন');
+ if(it[0]==='bridge')return say('ব্রিজ সরানো যায় না, ট্যাপ করে মুছুন');
+ held=sel=it;mark();$('take').classList.add('on');say('ধরেছি। হেঁটে নিয়ে গিয়ে আবার ✊ চাপুন')};
+const put=$('put');
+put.onpointerdown=e=>{put.setPointerCapture(e.pointerId);drop();close();painting=isRoad(pick);last='';placeAt(aimAt())};
+put.onpointerup=put.onpointercancel=()=>painting=false;
+function aimUpdate(){
+ const p=aimAt(),[x,z]=snap(p),key=x+','+z;
+ if(key!==last){last=key;
+  if(held&&sel===held&&free(held[0],x,z,held)){held[1]=x;held[2]=z;mark();draw()}
+  if(painting&&free(pick,x,z))placeAt(p)}
+ if(held&&sel!==held)drop();
+ const v=V(x,Math.max(H(x,z),0)+.4,z).project(C),el=$('aim');
+ el.style.display=v.z<1?'block':'none';el.style.left=(v.x+1)/2*innerWidth+'px';el.style.top=(1-v.y)/2*innerHeight+'px'}
+
 say('Village Life BD — জয়স্টিকে হাঁটুন, স্ক্রিন টেনে চারপাশ দেখুন');
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
