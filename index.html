@@ -15,8 +15,9 @@ button.on{background:#e8a317}.pad{width:82px;height:82px;border-radius:50%;font-
 @media(orientation:portrait){#turn{display:flex}}
 #U{right:112px;bottom:112px}#D{right:18px;bottom:112px}#gear{position:fixed;right:80px;bottom:204px;color:#fff;font:700 26px sans-serif;text-shadow:0 2px 4px #000}
 .pad{display:flex;align-items:center;justify-content:center}#U,#D{width:46px;height:46px;border-radius:12px;bottom:112px}#U{right:74px}#D{right:18px}#gear{right:18px;bottom:164px;font-size:18px}
+#brand{left:8px;top:110px;transform:none;font-size:12px;padding:3px 8px}#brand.c{left:50%;top:8px;transform:translateX(-50%);font-size:15px}#brand.h{display:none}#nm{top:8px;left:240px}#back{left:18px;bottom:112px}canvas{touch-action:none}
 </style></head><body>
-<div id="brand">Zahirul Islam Zohir<br>জহিরুল ইসলাম জহির</div><button id="snd">🔊</button><button id="cam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;vertical-align:middle"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/></svg></button><button id="hq">✨ হাই</button><div id="info"></div><canvas id="map" width="128" height="128"></canvas>
+<div id="brand">Zahirul Islam Zohir<br>জহিরুল ইসলাম জহির</div><button id="snd">🔊</button><button id="nm">নাম</button><button id="back">↩ পিছনে ফিরুন</button><button id="cam"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;vertical-align:middle"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3"/></svg></button><button id="hq">✨ হাই</button><div id="info"></div><canvas id="map" width="128" height="128"></canvas>
 <button class="pad" id="L"><svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;vertical-align:middle"><path d="M15 5l-7 7 7 7"/></svg></button><button class="pad" id="R"><svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;vertical-align:middle"><path d="M9 5l7 7-7 7"/></svg></button><button class="pad" id="B"><svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;vertical-align:middle"><path d="M5 8h14v8H5zM8 8v8M12 8v8M16 8v8M12 16v5"/></svg></button><button class="pad" id="G"><svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;vertical-align:middle"><path d="M8 3h8l1 15H7zM9 7h6M9 11h6M9 15h6M10 18v3h4v-3"/></svg></button>
 <button class="pad" id="U"><svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;vertical-align:middle"><path d="M6 15l6-6 6 6"/></svg></button><button class="pad" id="D"><svg viewBox="0 0 24 24" width="55%" height="55%" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="pointer-events:none;vertical-align:middle"><path d="M6 9l6 6 6-6"/></svg></button><div id="gear"></div><div id="turn">ফোন ঘুরান, অথবা এখানে ট্যাপ করুন</div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -197,14 +198,37 @@ let view=0;$('cam').onclick=()=>view=(view+1)%3;
 function setQ(h){high=h;sun.castShadow=h;$('hq').textContent=h?'✨ হাই':'⚡ লো';size();for(const c of chunks.values()){c.g.visible=false;pool.push(c)}chunks.clear();stream(car.x,car.z,99)}
 $('hq').onclick=()=>setQ(!high);let slow=0;
 addEventListener('pointerup',async()=>{try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}},true);
-let au,o1,o2,filt,vol,mute=false;
-function audio(){if(au){au.resume();return}au=new (window.AudioContext||window.webkitAudioContext)();filt=au.createBiquadFilter();filt.type='lowpass';vol=au.createGain();vol.gain.value=0;
- o1=au.createOscillator();o1.type='sawtooth';o2=au.createOscillator();o2.type='square';o1.connect(filt);o2.connect(filt);filt.connect(vol);vol.connect(au.destination);o1.start();o2.start()}
+let au,o1,o2,o3,filt,vol,wg,master,lfo,mute=false,bird=2,lastGr=2;
+function osc(type,out,g){const o=au.createOscillator(),a=au.createGain();o.type=type;a.gain.value=g;o.connect(a);a.connect(out);o.start();return o}
+function audio(){if(au){au.resume();return}au=new (window.AudioContext||window.webkitAudioContext)();
+ master=au.createDynamicsCompressor();master.connect(au.destination);vol=au.createGain();vol.gain.value=0;vol.connect(master);
+ filt=au.createBiquadFilter();filt.type='lowpass';filt.Q.value=2;const am=au.createGain();am.gain.value=.8;filt.connect(am);am.connect(vol);
+ o1=osc('sawtooth',filt,.5);o2=osc('triangle',filt,.9);o3=osc('sine',filt,.8);
+ const depth=au.createGain();depth.gain.value=.25;depth.connect(am.gain);lfo=au.createOscillator();lfo.connect(depth);lfo.start();
+ const buf=au.createBuffer(1,au.sampleRate*2,au.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const n=au.createBufferSource(),bp=au.createBiquadFilter();n.buffer=buf;n.loop=true;bp.type='bandpass';bp.frequency.value=500;wg=au.createGain();wg.gain.value=0;n.connect(bp);bp.connect(wg);wg.connect(master);n.start()}
+function beep(f1,f2,len,g,delay=0){const t=au.currentTime+delay,o=au.createOscillator(),a=au.createGain();o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+len);
+ a.gain.setValueAtTime(g,t);a.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(a);a.connect(master);o.start(t);o.stop(t+len)}
 addEventListener('pointerdown',audio,true);addEventListener('keydown',audio,true);
 document.addEventListener('visibilitychange',()=>au&&(document.hidden?au.suspend():au.resume()));
 $('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'🔇':'🔊'};
-function engine(gas,sp,top){if(!au)return;const rpm=top?Math.min(1,sp/Math.abs(top)):gas*.7,f=38+rpm*85+(gr>1?gr*5:0)+gas*8,n=au.currentTime;
- o1.frequency.setTargetAtTime(f,n,.06);o2.frequency.setTargetAtTime(f*.5,n,.06);filt.frequency.setTargetAtTime(250+rpm*900+gas*400,n,.08);vol.gain.setTargetAtTime(mute?0:.06+gas*.07+rpm*.03,n,.08)}
+function engine(gas,sp,top,dt){if(!au)return;const rpm=top?Math.min(1,sp/Math.abs(top)):gas*.7,f=34+rpm*70+(gr>1?gr*4:0)+gas*8,n=au.currentTime,set=(p,v)=>p.setTargetAtTime(v,n,.08);
+ set(o1.frequency,f);set(o2.frequency,f*1.005*.5);set(o3.frequency,f*.25+20);set(lfo.frequency,f*.25);set(filt.frequency,220+rpm*800+gas*500);
+ set(vol.gain,mute?0:.09+gas*.08+rpm*.04);set(wg.gain,mute?0:Math.min(.09,sp*.0025));
+ if(mute)return;if(gr!==lastGr){lastGr=gr;beep(180,60,.12,.2)}
+ bird-=dt;if(bird<0){bird=2+Math.random()*5;const p=2200+Math.random()*1400;for(let i=0;i<3;i++)beep(p,p*1.4,.09,.04,i*.13)}}
+const NM=['','c','h'];let nm=0;try{nm=+localStorage.getItem('zname')||0}catch(e){}
+const showName=()=>$('brand').className=NM[nm%3]||'';showName();$('nm').onclick=()=>{nm=(nm+1)%3;showName();try{localStorage.setItem('zname',nm)}catch(e){}};
+// ফেঁসে গেলে আগের জায়গায় ফেরা
+const trail=[];let tt=0;
+function goBack(){let p;while(trail.length){p=trail.pop();if(Math.hypot(p[0]-car.x,p[1]-car.z)>6)break}
+ if(p){[car.x,car.z,car.h]=p}else{car.x-=Math.sin(car.h)*6;car.z-=Math.cos(car.h)*6}car.v=0;car.steer=0;stuck=0;stream(car.x,car.z,99)}
+$('back').onclick=goBack;
+// আঙুল দিয়ে ক্যামেরা ঘোরানো
+let yaw=0,pitch=0,drag=null,last=0;const cv=R.domElement;
+cv.onpointerdown=e=>{drag=[e.pointerId,e.clientX,e.clientY];cv.setPointerCapture(e.pointerId)};
+cv.onpointermove=e=>{if(!drag||drag[0]!==e.pointerId)return;yaw-=(e.clientX-drag[1])*.008;pitch=Math.max(-2.5,Math.min(14,pitch+(e.clientY-drag[2])*.04));drag=[e.pointerId,e.clientX,e.clientY];last=performance.now()};
+cv.onpointerup=cv.onpointercancel=e=>{if(drag&&drag[0]===e.pointerId)drag=null};
 const V=(x,y,z)=>new T.Vector3(x,y,z),look=V(0,0,0),clock=new T.Clock();C.position.set(car.x-Math.sin(car.h)*10,8,-Math.cos(car.h)*10);
 R.setAnimationLoop(()=>{
  const raw=clock.getDelta(),dt=Math.min(raw,.05);slow=high&&raw>.04?slow+raw:Math.max(0,slow-raw);if(slow>4){slow=0;setQ(false)}
@@ -227,14 +251,17 @@ R.setAnimationLoop(()=>{
  const t=clock.elapsedTime,sp=Math.abs(car.v);
  body.position.y=Math.sin(t*14)*sp*.0025+Math.sin(t*2)*.008;body.rotation.z=-car.steer*car.v*.003;
  for(const w of wheels){w.w.rotation.x+=(stuck?dir*9:car.v)*dt/.9;w.p.rotation.y=w.front?-car.steer*.5:0}
- engine(gas,sp,top);wheelSt.rotation.z=car.steer*1.6;head.visible=view!==1;
+ engine(gas,sp,top,dt);
+ tt+=dt;if(tt>.5&&!hit&&sp>1.5){tt=0;trail.push([car.x,car.z,car.h]);if(trail.length>40)trail.shift()}
+ if(!drag&&sp>3&&performance.now()-last>4000){yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw))*(1-dt*2);pitch*=1-dt*2}
+ wheelSt.rotation.z=car.steer*1.6;head.visible=view!==1;
  if(sp>3||stuck){dust.material.color.set(mud?'#4a3220':wet?'#d8eef2':'#b59a74');dp.set([car.x-sx*2.5+(Math.random()-.5)*3,truck.position.y+.3,car.z-sz*2.5+(Math.random()-.5)*3],di*3);di=(di+1)%60}
  for(let i=1;i<180;i+=3)dp[i]+=dt*.8;dg.attributes.position.needsUpdate=true;
  if(Math.hypot(car.x-goal.x,car.z-goal.z)<5){score++;next()}
  pin.rotation.y+=dt*2;
  truck.updateMatrixWorld();
- if(view===1){C.position.copy(truck.localToWorld(V(-.48,2.78,-.3)));look.copy(truck.localToWorld(V(-.48,2.3,6)))}
- else{const d=view?30:10,y=view?24:5;C.position.lerp(V(car.x-sx*d,truck.position.y+y,car.z-sz*d),1-Math.exp(-dt*4));C.position.y=Math.max(C.position.y,G(C.position.x,C.position.z)+1.5);look.set(car.x,truck.position.y+2,car.z)}
+ if(view===1){C.position.copy(truck.localToWorld(V(-.48,2.78,-.3)));look.copy(truck.localToWorld(V(-.48+Math.sin(yaw)*6,2.3-pitch*.3,-.3+Math.cos(yaw)*6)))}
+ else{const d=view?30:10,y=view?24:5;C.position.lerp(V(car.x-Math.sin(car.h+yaw)*d,truck.position.y+Math.max(2,y+pitch),car.z-Math.cos(car.h+yaw)*d),1-Math.exp(-dt*(drag?12:4)));C.position.y=Math.max(C.position.y,G(C.position.x,C.position.z)+1.5);look.set(car.x,truck.position.y+2,car.z)}
  C.lookAt(look);
  sun.position.set(car.x+30,45,car.z+15);sun.target.position.copy(truck.position);
  $('gear').textContent='গিয়ার '+name;
