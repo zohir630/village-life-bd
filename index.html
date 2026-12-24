@@ -32,9 +32,9 @@ button.on{background:#e8a317}.pad{width:82px;height:82px;border-radius:50%;font-
 const T=THREE,$=i=>document.getElementById(i);
 const R=new T.WebGLRenderer({antialias:devicePixelRatio<2.5,powerPreference:'high-performance'});document.body.prepend(R.domElement);
 R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
-const S=new T.Scene(),C=new T.PerspectiveCamera(60,2,.15,600);S.background=new T.Color('#a9c6dd');S.fog=new T.Fog('#c4d8d4',90,330);
+const S=new T.Scene(),C=new T.PerspectiveCamera(60,2,.15,600);S.background=new T.Color('#a9c6dd');S.fog=new T.Fog('#c9d6da',70,340);
 let high=true;function size(){R.setPixelRatio(Math.min(devicePixelRatio,high?1.5:1.1));const p=innerHeight>innerWidth,w=p?innerHeight:innerWidth,h=p?innerWidth:innerHeight;R.setSize(w,h);C.aspect=w/h;C.updateProjectionMatrix()}size();onresize=size;
-S.add(new T.HemisphereLight('#cfe4ff','#5a4a30',.6));const sun=new T.DirectionalLight('#ffe6bd',1.5);S.add(sun,sun.target);
+S.add(new T.HemisphereLight('#bcd8ff','#6a5232',.7));const sun=new T.DirectionalLight('#ffd9a0',1.9);S.add(sun,sun.target);
 sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;Object.assign(sun.shadow.camera,{left:-10,right:10,top:10,bottom:-10,far:120});
 const std=(o={})=>new T.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.9},o));
 const lam=(o={})=>new T.MeshLambertMaterial(Object.assign({vertexColors:true},o));
@@ -317,6 +317,11 @@ MAP.signs.forEach(([x,y,z],n)=>{const g=new T.Group();g.position.set(x,y,z);mesh
  for(const k of [1,-1]){const f=new T.Mesh(new T.PlaneGeometry(6,2.25),new T.MeshBasicMaterial({map:signs[n%3],toneMapped:false}));f.position.set(0,3.6,.09*k);f.rotation.y=k>0?0:Math.PI;g.add(f)}S.add(g)});
 // সব অংশ এক করে জোড়া: কম দামি ফোনে দ্রুত চলে
 const vmat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+vmat.onBeforeCompile=s=>{s.vertexShader='varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position*(length(modelMatrix[0].xyz));');
+ s.fragmentShader=`varying vec3 vP;
+float hs(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
+float nz(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=.62+.45*nz(vP*.7)+.3*nz(vP*4.);')};
 function join(list){const P=[],K=[],c=new T.Color();for(const n of list){const g=n.geometry.index?n.geometry.toNonIndexed():n.geometry.clone();g.applyMatrix4(n.matrixWorld);
   const p=g.attributes.position,q=g.attributes.color,a=q&&(q.data?q.data.array:q.array),m=a instanceof Uint8Array?255:a instanceof Uint16Array?65535:1;
   for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));if(q)c.setRGB(q.getX(i)/m,q.getY(i)/m,q.getZ(i)/m).convertSRGBToLinear();else c.copy(n.material.color);K.push(c.r,c.g,c.b)}}
